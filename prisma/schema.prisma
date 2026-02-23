@@ -1,0 +1,119 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  role      String   @default("user") // "user" | "admin"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  bookings  Booking[]
+  lockedSeats Seat[]
+}
+
+model Aircraft {
+  id         String   @id @default(uuid())
+  code       String   @unique // e.g., B737-800
+  modelName  String
+  totalSeats Int
+  rows       Int
+  columns    Int      // e.g. 6 (ABC DEF)
+  config     String   @default("3-3")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  flights    Flight[]
+}
+
+model Flight {
+  id            String   @id @default(uuid())
+  flightNumber  String
+  source        String
+  destination   String
+  departureTime DateTime
+  arrivalTime   DateTime
+  duration      Int      // in minutes
+  basePrice     Float
+  status        String   @default("Scheduled") // "Scheduled" | "Cancelled" | "Delayed" | "Completed"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  aircraftId    String
+  aircraft      Aircraft @relation(fields: [aircraftId], references: [id])
+  bookings      Booking[]
+  seats         Seat[]
+}
+
+model Booking {
+  id           String   @id @default(uuid())
+  pnr          String   @unique
+  totalAmount  Float
+  status       String   @default("Pending") // "Pending" | "Confirmed" | "Cancelled" | "Failed"
+  paymentId    String?
+  contactEmail String
+  contactPhone String
+  bookingDate  DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  flightId     String
+  flight       Flight   @relation(fields: [flightId], references: [id])
+  
+  passengers   Passenger[]
+  seats        Seat[]
+}
+
+model Passenger {
+  id            String   @id @default(uuid())
+  firstName     String
+  lastName      String
+  age           Int
+  gender        String
+  seatNumber    String?
+  mealPreference String?
+  extraBaggage  Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  bookingId     String
+  booking       Booking  @relation(fields: [bookingId], references: [id])
+}
+
+model Seat {
+  id          String   @id @default(uuid())
+  seatNumber  String   // e.g., "1A"
+  row         Int
+  col         String   // "A"
+  class       String   @default("Economy") // "Economy" | "Business" | "First"
+  price       Float
+  status      String   @default("available") // "available" | "locked" | "booked"
+  lockedUntil DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  flightId    String
+  flight      Flight   @relation(fields: [flightId], references: [id])
+  
+  // Relations
+  lockedById  String?
+  lockedBy    User?    @relation(fields: [lockedById], references: [id])
+  bookingId   String?
+  booking     Booking? @relation(fields: [bookingId], references: [id])
+
+  @@unique([flightId, seatNumber])
+}
